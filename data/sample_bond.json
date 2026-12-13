@@ -1,0 +1,9 @@
+{
+  "name": "Example Sovereign 3.00% 20 Jan 2030 (fictional)",
+  "coupon": 0.03,
+  "maturity": "2030-01-20",
+  "trade_date": "2024-03-01",
+  "settlement_lag_business_days": 2,
+  "bid_clean": 100.180,
+  "ask_clean": 100.340
+}
