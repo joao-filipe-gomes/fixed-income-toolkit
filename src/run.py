@@ -53,9 +53,9 @@ def plot(curve: Curve, spec: dict, result: dict, path: str) -> None:
     fig, ax = plt.subplots(figsize=(8, 4.2))
     ax.plot(grid, [100 * curve.rate(t) for t in grid], color="#005966", label="Spot curve (interpolated)")
     ax.scatter(curve.years, [100 * r for r in curve.rates], color="#005966", s=18, zorder=3, label="Curve points")
-    ax.scatter([t for _, t, _ in flows], [100 * curve.rate(t) for _, t, _ in flows], color="#7030A0",
+    ax.scatter([t for _, t, _ in flows], [100 * curve.rate(t) for _, t, _ in flows], color="#e69f00",
                zorder=4, label="Bond cash flows")
-    ax.axhline(100 * result["ytm_at_ask"], color="#5D8D6C", linestyle="--", label="YTM at ask (single flat rate)")
+    ax.axhline(100 * result["ytm_at_ask"], color="#6b7280", linestyle="--", label="YTM at ask (single flat rate)")
     ax.set_xlabel("Years from settlement")
     ax.set_ylabel("Rate (%)")
     ax.set_title("Spot curve vs yield to maturity (fictional data)")
