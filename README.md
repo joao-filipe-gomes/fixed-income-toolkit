@@ -1,4 +1,4 @@
-# Fixed income toolkit (Python)
+<img src="assets/banner.png" alt="Fixed Income Toolkit" width="100%">
 
 Small Python library that values a fixed-rate bond from a spot curve and answers the questions I used to work through in Excel for a postgraduate course on interest-rate markets: what is the bond worth, what is the accrued interest, what is the yield at the market price, and what return do I really earn if I reinvest the coupons.
 
