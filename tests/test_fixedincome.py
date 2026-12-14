@@ -107,3 +107,85 @@ def test_deposit_and_bill_rate():
         1_000_000 * (1 + 0.016 * 91 / 360)
     )
     assert bill_annual_rate(0.9975, 91) == pytest.approx((1 / 0.9975 - 1) / (91 / 360))
+
+
+# --- v2: early sale (horizon return), coupon/time bases, semiannual coupons ---
+from bond import coupon_amount, horizon_return, cash_flows  # noqa: E402
+
+
+def test_early_sale_matches_workbook():
+    # Same inputs as a course workbook on the early sale of a 2-year bond after about one year
+    bond = Bond(0.01, date(2024, 3, 25), face=1.0)
+    curve = Curve((1, 2, 3), (-0.0025, 0.001, 0.0075), extrapolate=True)
+    sd = date(2022, 3, 15)
+    dirty = 1.0185 + accrued_interest(bond, sd)
+    r = horizon_return(bond, sd, curve, dirty, date(2023, 3, 25))
+    assert dirty == pytest.approx(1.0282260273972603, abs=1e-12)
+    assert r["final_value"] == pytest.approx(1.025080243978522, abs=1e-12)
+    assert r["annual_return"] == pytest.approx(-0.0029779647784524688, abs=1e-12)
+
+
+def test_horizon_at_maturity_equals_total_return():
+    curve = Curve((0.5, 1, 2, 3, 5), (0.009, 0.01, 0.02, 0.025, 0.03))
+    bond = Bond(0.03, date(2027, 6, 30))
+    sd = date(2024, 7, 2)
+    dirty = 101.0
+    assert horizon_return(bond, sd, curve, dirty, bond.maturity)["annual_return"] == pytest.approx(
+        total_return(bond, sd, curve, dirty), abs=1e-12)
+
+
+def test_flat_curve_gives_the_curve_rate_for_any_horizon():
+    curve = Curve((1, 5), (0.04, 0.04))
+    bond = Bond(0.04, date(2028, 1, 15), face=100.0)
+    sd = date(2025, 1, 15) 
+    val = value_from_curve(bond, sd, curve)["dirty"]
+    for h in (date(2026, 1, 15), date(2027, 1, 15), date(2028, 1, 15)):
+        assert horizon_return(bond, sd, curve, val, h)["annual_return"] == pytest.approx(0.04, abs=1e-9)
+
+
+def test_actual_360_coupons_and_30_360_times_match_workbook():
+    bond = Bond(0.0565, date(2024, 2, 15), face=1.0, coupon_basis="ACT/360", time_basis="30/360")
+    curve = Curve((0.25, 0.5, 1, 2, 3, 4, 5),
+                  (0.01718, 0.02088, 0.02521, 0.02629, 0.02518, 0.02542, 0.02582), extrapolate=True)
+    sd = date(2023, 1, 25)
+    v = value_from_curve(bond, sd, curve)
+    assert accrued_interest(bond, sd) == pytest.approx(0.05398888888888889, abs=1e-12)
+    assert v["dirty"] == pytest.approx(1.0870364499341085, abs=1e-12)
+
+
+def test_semiannual_cash_flows_by_hand():
+    bond = Bond(0.0565, date(2024, 2, 15), face=1.0, freq=2, coupon_basis="ACT/360", time_basis="30/360")
+    flows = cash_flows(bond, date(2023, 1, 25))
+    assert [d for d, _, _ in flows] == [date(2023, 2, 15), date(2023, 8, 15), date(2024, 2, 15)]
+    assert [t for _, t, _ in flows] == pytest.approx([20 / 360, 200 / 360, 380 / 360], abs=1e-14)
+    assert flows[0][2] == pytest.approx(0.0565 * 184 / 360, abs=1e-14)   # 15 Aug 2022 -> 15 Feb 2023
+    assert flows[1][2] == pytest.approx(0.0565 * 181 / 360, abs=1e-14)
+    assert flows[2][2] == pytest.approx(0.0565 * 184 / 360 + 1, abs=1e-14)
+
+
+def test_semiannual_par_bond_prices_at_par_on_a_flat_curve():
+    # ACT/ACT coupons with half-yearly payments: on a coupon date the value of a bond whose coupon
+    # equals the (semiannually compounded) yield is par.
+    y = 0.05
+    annual_equiv = (1 + y / 2) ** 2 - 1
+    curve = Curve((0.5, 10), (annual_equiv, annual_equiv))
+    bond = Bond(y, date(2030, 3, 31), freq=2, time_basis="30/360")
+    sd = date(2025, 3, 31)
+    assert value_from_curve(bond, sd, curve)["dirty"] == pytest.approx(100.0, abs=1e-9)
+
+
+def test_month_end_dates_are_cut_to_the_month():
+    bond = Bond(0.04, date(2026, 8, 31), freq=2)
+    ds = coupon_dates(bond, date(2025, 9, 1))
+    assert ds == [date(2026, 2, 28), date(2026, 8, 31)]
+
+
+def test_curve_extrapolation_off_by_default():
+    with pytest.raises(ValueError):
+        Curve((1, 2), (0.01, 0.02)).rate(0.5)
+    assert Curve((1, 2), (0.01, 0.02), extrapolate=True).rate(0.5) == pytest.approx(0.005)
+
+
+def test_coupon_amount_actual_basis():
+    bond = Bond(0.05, date(2026, 1, 1), face=100.0, coupon_basis="ACT/365")
+    assert coupon_amount(bond, date(2025, 1, 1), date(2026, 1, 1)) == pytest.approx(5.0)

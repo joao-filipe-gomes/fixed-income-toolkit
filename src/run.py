@@ -9,7 +9,7 @@ from datetime import date
 
 import pandas as pd
 
-from bond import Bond, Curve, cash_flows, forward_rate, total_return, trading_decision, value_from_curve, ytm
+from bond import Bond, Curve, cash_flows, forward_rate, horizon_return, total_return, trading_decision, value_from_curve, ytm
 from daycount import add_business_days
 
 
@@ -19,11 +19,17 @@ def load_curve(path: str) -> Curve:
 
 
 def analyse(curve: Curve, spec: dict) -> dict:
-    bond = Bond(spec["coupon"], date.fromisoformat(spec["maturity"]))
+    bond = Bond(spec["coupon"], date.fromisoformat(spec["maturity"]), freq=spec.get("freq", 1),
+                coupon_basis=spec.get("coupon_basis", "ACT/ACT"), time_basis=spec.get("time_basis", "ACT/365"))
     trade = date.fromisoformat(spec["trade_date"])
     settlement = add_business_days(trade, spec.get("settlement_lag_business_days", 2))
     val = value_from_curve(bond, settlement, curve)
     dec = trading_decision(spec["bid_clean"], spec["ask_clean"], val["dirty"], val["accrued"])
+    extra = {}
+    if "horizon" in spec:
+        h = horizon_return(bond, settlement, curve, dec["ask_dirty"], date.fromisoformat(spec["horizon"]))
+        extra = {"horizon_date": spec["horizon"], "horizon_sale_value": h["sale_value"],
+                 "horizon_annual_return": h["annual_return"]}
     return {
         "bond": spec.get("name", ""),
         "trade_date": trade.isoformat(),
@@ -37,6 +43,7 @@ def analyse(curve: Curve, spec: dict) -> dict:
         "ytm_at_ask": ytm(bond, settlement, dec["ask_dirty"]),
         "ytm_at_bid": ytm(bond, settlement, dec["bid_dirty"]),
         "trr_buying_at_ask": total_return(bond, settlement, curve, dec["ask_dirty"]),
+        **extra,
     }
 
 
