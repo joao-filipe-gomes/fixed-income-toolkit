@@ -2,6 +2,8 @@
 
 Small Python library that values a fixed-rate bond from a spot curve and answers the questions I used to work through in Excel for a postgraduate course on interest-rate markets: what is the bond worth, what is the accrued interest, what is the yield at the market price, and what return do I really earn if I reinvest the coupons.
 
+> **What this shows:** Bond maths done carefully: day-count conventions, accrued interest, discounting on a spot curve, forward rates, reinvestment and early-sale returns. Every function is tested against a workbook or an identity.
+
 ![Spot curve](docs/curve.png)
 
 All data in this repository is **fictional** (a made-up bond and curve).
